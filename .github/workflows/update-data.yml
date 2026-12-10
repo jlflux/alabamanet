@@ -1,0 +1,51 @@
+name: Update ratings
+
+# Re-scrapes scores and rebuilds public/data a few times a day. Each run commits the
+# new data, and Vercel redeploys on the push. Times are UTC (Alabama is UTC-6 in winter):
+#   03:17 UTC ~ 9:17 PM CT (early finals), 06:17 UTC ~ 12:17 AM CT, 14:17 UTC ~ 8:17 AM CT
+on:
+  schedule:
+    - cron: "17 3 * * *"
+    - cron: "17 6 * * *"
+    - cron: "17 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # DragonFly weekly files older than ~3 weeks are re-used from this cache
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: dragonfly-${{ github.run_id }}
+          restore-keys: dragonfly-
+
+      - name: Build ratings
+        run: node scripts/build.mjs
+
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data data/external
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git commit -m "Update ratings data"
+          git push

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works | alabamaNET</title>
+<meta name="description" content="How the alabamaNET ratings work: an NCAA NET-style system for AHSAA high school basketball.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="about">
+<header class="top" id="top"></header>
+<main id="app">
+<h1>How it works</h1>
+<div class="prose">
+
+<h2>The short version</h2>
+<p>These rankings copy the design of the NCAA's
+<a href="https://www.ncaa.com/news/basketball-men/article/2022-12-05/college-basketballs-net-rankings-explained">NET (NCAA Evaluation Tool)</a>
+and apply it to every AHSAA varsity basketball team, boys and girls. The NET blends two things:</p>
+<ol>
+  <li><b>Adjusted efficiency</b>: how much a team outscores opponents, adjusted for how good those opponents are and where the game was played.</li>
+  <li><b>Team Value Index (TVI)</b>: a results-only measure that rewards beating good teams, especially away from home, and punishes losing to weak ones.</li>
+</ol>
+<p>The NET rank is a 50/50 blend of the two. Games are then sorted into <b>quadrants</b> using the opponent's NET rank and the game site, the same way the NCAA builds its team sheets.</p>
+
+<h2>Adjusted efficiency (AdjO, AdjD, AdjEM)</h2>
+<p>College NET measures efficiency per 100 possessions. High school box scores don't record possessions, so here efficiency is measured <b>per game</b>:</p>
+<ul>
+  <li><b>AdjO</b>: points a team would score per game against an average AHSAA defense on a neutral floor.</li>
+  <li><b>AdjD</b>: points it would allow per game against an average AHSAA offense (lower is better).</li>
+  <li><b>AdjEM</b> = AdjO &minus; AdjD: how many points per game better than an average AHSAA team it is.</li>
+</ul>
+<p>Every team gets an offense and a defense number, and they are solved together. Each game's points are modelled as
+<code>league average + offense of the scoring team + defense of the other team &plusmn; half the home-court edge</code>.
+The fit is least squares over every scored game, so beating a team that beats everyone else is worth more than beating a team nobody loses to.
+Home-court advantage is estimated from the data each run.</p>
+<p>Early in the season some teams have only a couple of games, so each team's rating is gently pulled toward the average of its
+<b>classification</b> (out-of-state opponents: their state's league). That works like a small prior worth about a quarter of a game.
+Testing on games the model hadn't seen showed this predicts better than pulling every team toward the statewide average.
+Margins are not capped. Like the NCAA's efficiency number, a 40-point win counts as a 40-point win.</p>
+
+<h2>Team Value Index (TVI)</h2>
+<p>The NCAA hasn't published its exact TVI formula. This version follows its stated purpose. Every win or loss is scored against
+<b>how many AHSAA teams would be expected to win that same game</b>, against the same opponent, at the same site:</p>
+<p class="center"><code>value = result (1 for a win, 0 for a loss) &minus; share of AHSAA teams expected to win this game</code></p>
+<p>Beating a team that 3% of the state could beat on its floor is worth +.97. Beating a team that 90% of the state would beat at home is worth +.10.
+Losing to that same weak team costs &minus;.90, and losing to an elite team costs very little.
+Measuring against the whole state, not one "average" team, means quality wins count at every level, from 1A to 6A.
+TVI is the sum of these values divided by (games + 2), so one lucky result can't dominate. Each game's value is shown on the team pages.</p>
+
+<h2>NET rank</h2>
+<p>AdjEM and TVI are each converted to standard scores among AHSAA teams and averaged.
+The <b>NET</b> column shows that blend in AdjEM points, so differences read roughly as points per game. Only AHSAA members are ranked.
+Out-of-state and non-AHSAA opponents are rated from their games against teams in this data, so wins and losses against them still count.</p>
+
+<h2>Quadrants</h2>
+<p>As on NCAA team sheets, every game falls into a quadrant based on the opponent's NET rank and where the game was played.
+A road game against a good team is worth more than a home game against the same team.
+The NCAA's cut lines are written for 362 Division I teams. Here they are scaled to the number of ranked AHSAA teams.
+Non-AHSAA opponents use the rank their rating would have.</p>
+<div id="live"></div>
+
+<h2>Predictions</h2>
+<p>For any game: predicted points = <code>AdjO of the team + AdjD of the opponent &minus; league average &plusmn; half the home edge</code>.
+Win probability comes from a normal distribution of the predicted margin, with the spread set by how far real results have landed from the predictions.
+Team pages project a final record by adding up the win probabilities of every remaining game.</p>
+
+<h2>Where the data comes from</h2>
+<ul>
+  <li><b>DragonFly MAX</b>: the AHSAA's scheduling system (<a href="https://al-max.dragonflyathletics.com/sites/AHSAA/schedules?team=Varsity&amp;sport=Basketball">al-max.dragonflyathletics.com</a>).
+    It supplies every school, its classification and area, every scheduled varsity game, home/away/neutral sites and most scores.
+    Schools enter their own scores, so a few are late, missing or mistyped.</li>
+  <li><b>MaxPreps</b> and <b>SI.com</b> (SBLive) state scoreboards fill in scores DragonFly doesn't have yet. They also add games DragonFly is missing when both schools can be matched by name.
+    Those games are marked <span class="tag">MP</span> or <span class="tag">SI</span> on team pages.</li>
+  <li>Only varsity games count: regular games, tournament games and classics. Scrimmages, jamborees, exhibitions and all-star games are ignored.
+    Scores of 1-0 or 2-0 are treated as forfeits. They count in the record and the TVI, but not in efficiency.</li>
+  <li>Tournament and classic games played at a gym that belongs to neither team are treated as neutral-site games.</li>
+  <li>Areas are shown as listed in DragonFly and may lag official AHSAA alignment changes.</li>
+</ul>
+<p>Not affiliated with the AHSAA, the NCAA, DragonFly, MaxPreps or SI. The AHSAA does not use this ranking for playoff seeding.</p>
+</div>
+</main>
+<footer id="foot"></footer>
+<script src="app.js"></script>
+</body>
+</html>
