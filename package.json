@@ -1,8 +1,8 @@
 {
-  "name": "alabamanet",
+  "name": "anet-rankings",
   "version": "1.0.0",
   "private": true,
-  "description": "NET-style ratings for AHSAA (Alabama) high school basketball",
+  "description": "ANET Rankings (Alabama NET): NET-style ratings for AHSAA high school basketball",
   "type": "module",
   "engines": { "node": ">=20" },
   "scripts": {

@@ -6,12 +6,13 @@
 //   node scripts/build.mjs --no-external  skip SI.com / MaxPreps backfill
 //   node scripts/build.mjs --year 2026  DragonFly academic year (2026 = 2026-27)
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchSeason, loadSeason, currentAcademicYear } from "./lib/dragonfly.mjs";
 import { updateExternal } from "./lib/external.mjs";
 import { displayName, aliasKeys, normKey, slugify } from "./lib/names.mjs";
 import { rate, holdout } from "./lib/ratings.mjs";
+import { validateOverrides, emptyOverrides, gameKey, parseGameKey } from "./lib/overrides.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const args = process.argv.slice(2);
@@ -29,6 +30,7 @@ const CLASS_SHORT = {
   "6A": "6A", "5A": "5A", "4A": "4A", "3A": "3A", "2A": "2A", "1A": "1A",
   "Private Double AA": "AA", "Private Single A": "A", "Associate Member": "Assoc",
 };
+const CLASS_LONG = Object.fromEntries(Object.entries(CLASS_SHORT).map(([k, v]) => [v, k]));
 const SEASON_START = `${YEAR}-10-15`;
 const SEASON_END = `${YEAR + 1}-03-31`;
 
@@ -75,7 +77,7 @@ function siteOf(r, p1, p2, orgs) {
   return 0;
 }
 
-function buildSport(sport, files, externalGames, now) {
+function buildSport(sport, files, externalGames, now, overrides) {
   const { orgs, levels, rows } = loadSport(files, sport.code);
   const nowDate = localDate(now);
 
@@ -132,15 +134,25 @@ function buildSport(sport, files, externalGames, now) {
   // ---- teams -------------------------------------------------------------
   const used = new Set(games.flatMap((g) => [g.a, g.b]));
   for (const [id, l] of levels) if (l.ahsaaClass && CLASS_ORDER.includes(l.ahsaaClass)) used.add(id);
+  for (const [id, o] of orgs) if (overrides.schools[o.code]?.cls && overrides.schools[o.code].cls !== "none") used.add(id);
   const teams = new Map();
   const slugs = new Set();
   for (const id of used) {
     const o = orgs.get(id);
     if (!o) continue;
     const lv = levels.get(id) ?? {};
-    const cls = CLASS_ORDER.includes(lv.ahsaaClass) ? lv.ahsaaClass : null;
-    const name = displayName(o.name);
-    let slug = slugify(name);
+    const dfCls = CLASS_ORDER.includes(lv.ahsaaClass) ? lv.ahsaaClass : null;
+    const dfArea = dfCls ? lv.ahsaaArea || "" : "";
+    const defaultName = displayName(o.name);
+    // manual corrections (admin page) win over DragonFly
+    const so = overrides.schools[o.code];
+    let cls = dfCls, area = dfArea;
+    if (so?.cls !== undefined) cls = so.cls === "none" ? null : CLASS_LONG[so.cls];
+    if (so?.area !== undefined) area = so.area;
+    if (!cls) area = "";
+    const name = so?.name || defaultName;
+    // URLs stay the same if a school is renamed
+    let slug = slugify(defaultName);
     if (!cls && o.state && o.state !== "AL") slug = `${slug}-${o.state.toLowerCase()}`;
     if (slugs.has(slug)) slug = `${slug}-${slugify(o.city || o.code)}`;
     if (slugs.has(slug)) slug = `${slug}-${o.code.toLowerCase()}`;
@@ -155,8 +167,10 @@ function buildSport(sport, files, externalGames, now) {
       state: o.state || "",
       member: !!cls,
       cls,
-      area: cls ? lv.ahsaaArea || "" : "",
+      area,
       other: !cls ? otherLeague(lv, o) : "",
+      renamed: !!so?.name,
+      df: so ? [dfCls ? CLASS_SHORT[dfCls] : null, dfArea, defaultName] : null,
     });
   }
   // disambiguate identical display names: an AHSAA school keeps the plain name when it is the only
@@ -167,13 +181,16 @@ function buildSport(sport, files, externalGames, now) {
     if (list.length < 2) continue;
     const members = list.filter((t) => t.member);
     for (const t of list) {
-      if (t.member && members.length === 1) continue;
+      if (t.renamed || (t.member && members.length === 1)) continue;
       t.name = `${t.name} (${t.state && t.state !== "AL" ? t.state : t.city || t.code})`;
     }
   }
 
   // ---- backfill from SI / MaxPreps ----------------------------------------
   const extStats = backfill(games, teams, externalGames, nowDate);
+
+  // ---- manual game corrections (admin page) -----------------------------------
+  const ovStats = applyGameOverrides(games, teams, overrides.games[sport.key] ?? {}, nowDate);
 
   // ---- ratings -----------------------------------------------------------
   const scored = games
@@ -269,7 +286,8 @@ function buildSport(sport, files, externalGames, now) {
   const outTeams = order.map((t) => {
     const r = ratings.get(t.org), c = rec.get(t.org);
     return {
-      id: t.id, name: t.name, full: t.full, city: t.city, st: t.state,
+      id: t.id, code: t.code, name: t.name, full: t.full, city: t.city, st: t.state,
+      df: t.df ?? undefined,
       cls: t.cls ? CLASS_SHORT[t.cls] : null, area: t.area, other: t.other || undefined,
       gp: r.n,
       w: c.w, l: c.l, aw: c.aw, al: c.al,
@@ -291,8 +309,10 @@ function buildSport(sport, files, externalGames, now) {
     .sort((x, y) => (x.date === y.date ? (x.time < y.time ? -1 : 1) : x.date < y.date ? -1 : 1))
     .map((g) => [
       g.date, g.time, index.get(g.a), index.get(g.b), g.loc, g.sa, g.sb, g.win,
-      g.status ? "x" : g.src, g.type === "game" ? "" : g.type === "tournamentGame" ? "T" : g.type === "classic" ? "C" : "M",
+      g.status === "removed" ? "r" : g.status ? "x" : g.src,
+      g.type === "game" ? "" : g.type === "tournamentGame" ? "T" : g.type === "classic" ? "C" : "M",
       g.title || "", g.venue || "", g.ff ? 1 : 0,
+      g.orig ?? 0,
     ]);
   const classCounts = {};
   for (const t of outTeams) if (t.cls) classCounts[t.cls] = (classCounts[t.cls] ?? 0) + 1;
@@ -315,12 +335,76 @@ function buildSport(sport, files, externalGames, now) {
       maxpreps: games.filter((g) => g.src === "m").length,
       unscored: games.filter((g) => !g.status && g.sa === null && !g.win && g.date < nowDate).length,
       duplicatesDropped: dupes,
+      corrected: ovStats.applied,
+      correctionsUnmatched: ovStats.unmatched.length,
       ...Object.fromEntries(Object.entries(extStats).filter(([k]) => k !== "conflicts")),
+    },
+    // for the admin page: games where DragonFly and MaxPreps / SI.com disagree, and corrections that matched nothing
+    review: {
+      conflicts: extStats.conflicts.map((c) => {
+        const A = teams.get(c.a), B = teams.get(c.b);
+        const key = gameKey(c.date, A.code, B.code);
+        return { key, date: c.date, a: A.code, b: B.code, df: c.df, ext: c.ext, src: c.src, winner: Math.sign(c.df[0] - c.df[1]) !== Math.sign(c.ext[0] - c.ext[1]) };
+      }),
+      unmatched: ovStats.unmatched,
     },
     classes: Object.keys(CLASS_SHORT).map((k) => CLASS_SHORT[k]).filter((c) => classCounts[c]),
     teams: outTeams,
     games: outGames,
   };
+}
+
+// Apply corrections from data/overrides.json to this sport's games.
+function applyGameOverrides(games, teams, ov, nowDate) {
+  const stats = { applied: 0, unmatched: [] };
+  const byCode = new Map([...teams.values()].map((t) => [t.code, t]));
+  const seen = new Set();
+  for (const g of games) {
+    const A = teams.get(g.a), B = teams.get(g.b);
+    const key = gameKey(g.date, A.code, B.code);
+    const o = ov[key];
+    if (!o) continue;
+    seen.add(key);
+    if (o.ok && !o.remove && !o.score && !o.winner && !o.home) { g.reviewed = true; continue; }
+    g.orig = [g.sa, g.sb, g.win, g.status ? "x" : g.src, g.loc];
+    if (o.remove) { g.status = "removed"; stats.applied++; continue; }
+    if (o.home !== undefined) g.loc = o.home === "neutral" ? 0 : o.home === A.code ? 1 : -1;
+    if (o.score) {
+      const sa = o.score[A.code], sb = o.score[B.code];
+      g.win = sa > sb ? 1 : 2;
+      g.ff = Math.max(sa, sb) <= 2;
+      g.sa = g.ff ? null : sa;
+      g.sb = g.ff ? null : sb;
+      g.status = "";
+      g.src = "o";
+    } else if (o.winner) {
+      g.win = o.winner === A.code ? 1 : 2;
+      g.sa = g.sb = null;
+      g.ff = false;
+      g.status = "";
+      g.src = "o";
+    }
+    stats.applied++;
+  }
+  for (const [key, o] of Object.entries(ov)) {
+    if (seen.has(key)) continue;
+    const k = parseGameKey(key);
+    const A = byCode.get(k.codes[0]), B = byCode.get(k.codes[1]);
+    if (o.add && A && B && (o.score || o.winner) && k.date <= nowDate) {
+      const sa = o.score?.[A.code] ?? null, sb = o.score?.[B.code] ?? null;
+      const ff = sa !== null && Math.max(sa, sb) <= 2;
+      games.push({
+        id: `ov-${key}`, date: k.date, time: "", a: A.org, b: B.org,
+        loc: o.home === A.code ? 1 : o.home === B.code ? -1 : 0,
+        sa: ff ? null : sa, sb: ff ? null : sb, win: sa !== null ? (sa > sb ? 1 : 2) : o.winner === A.code ? 1 : 2,
+        ff, status: "", src: "o", type: "game", title: "", venue: "", orig: ["", "", 0, "add", 0],
+      });
+      stats.applied++;
+    } else if (!o.add || (A && B)) {
+      stats.unmatched.push(key);
+    }
+  }
+  return stats;
 }
 
 // DragonFly uses fake "schools" for TBD bracket slots and officials' associations.
@@ -427,7 +511,10 @@ function backfill(games, teams, ext, nowDate) {
           (target.a !== a && target.sa === y.score && target.sb === x.score);
         stats[same ? "extAgree" : "extConflict"]++;
         stats[`${e.src}${same ? "Agree" : "Conflict"}`] = (stats[`${e.src}${same ? "Agree" : "Conflict"}`] ?? 0) + 1;
-        if (!same && stats.conflicts.length < 15) stats.conflicts.push(`${e.src} ${e.date} ${x.name} ${x.score}-${y.score} ${y.name} vs DF ${teams.get(target.a).name} ${target.sa}-${target.sb} ${teams.get(target.b).name}`);
+        if (!same && target.src === "d") {
+          const ext = target.a === a ? [x.score, y.score] : [y.score, x.score];
+          if (!stats.conflicts.some((c) => c.game === target)) stats.conflicts.push({ game: target, date: target.date, a: target.a, b: target.b, df: [target.sa, target.sb], ext, src: e.src });
+        }
         continue;
       }
       if (target.win) continue;
@@ -470,6 +557,11 @@ async function main() {
     await fetchSeason(YEAR);
   }
   await mkdir(path.join(ROOT, "public", "data"), { recursive: true });
+  const overrides = await loadOverrides();
+  const nSchools = Object.keys(overrides.schools).length;
+  const nGames = Object.values(overrides.games).reduce((a, g) => a + Object.keys(g).length, 0);
+  if (nSchools || nGames) console.log(`Corrections: ${nSchools} schools, ${nGames} games (data/overrides.json)`);
+  const review = {};
   const meta = { updated: now.toISOString(), season: `${YEAR}-${String((YEAR + 1) % 100).padStart(2, "0")}`, sports: {} };
   for (const sport of SPORTS) {
     const files = await loadSeason(YEAR, sport.code);
@@ -487,7 +579,9 @@ async function main() {
         console.warn(`external scores skipped: ${e.message}`);
       }
     }
-    const data = buildSport(sport, files, ext, now);
+    const data = buildSport(sport, files, ext, now, overrides);
+    review[sport.key] = data.review;
+    delete data.review;
     await writeFile(path.join(ROOT, "public", "data", `${sport.key}.json`), JSON.stringify(data));
     meta.sports[sport.key] = { through: data.through, teams: data.model.ranked, games: data.model.games };
     const s = data.sources;
@@ -495,11 +589,24 @@ async function main() {
       `${sport.label}: ${data.model.ranked} ranked teams, ${data.model.games} scored games ` +
       `(DragonFly ${s.dragonfly}, SI ${s.si}, MaxPreps ${s.maxpreps}; ${s.extFilled} filled, ${s.extAdded} added; ${s.unscored} past games still unscored). ` +
       `audit: ${s.extAgree} agree / ${s.extConflict} differ. ` +
+      (s.corrected || s.correctionsUnmatched ? `${s.corrected} corrections applied${s.correctionsUnmatched ? `, ${s.correctionsUnmatched} matched no game` : ""}. ` : "") +
       `HCA ${data.model.hca}, sigma ${data.model.sigma}` +
       (data.model.holdout ? `, holdout since ${data.model.holdout.from}: ${data.model.holdout.games} games, ${(data.model.holdout.correct * 100).toFixed(1)}% winners, RMSE ${data.model.holdout.rmse}` : ""),
     );
   }
   await writeFile(path.join(ROOT, "public", "data", "meta.json"), JSON.stringify(meta));
+  await writeFile(path.join(ROOT, "public", "data", "review.json"), JSON.stringify(review));
+}
+
+async function loadOverrides() {
+  let raw;
+  try {
+    raw = await readFile(path.join(ROOT, "data", "overrides.json"), "utf8");
+  } catch (e) {
+    if (e.code === "ENOENT") return emptyOverrides();
+    throw e;
+  }
+  return validateOverrides(JSON.parse(raw));
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

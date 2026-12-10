@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "schools": {
+    "ERT88J": {
+      "cls": "5A",
+      "area": "9",
+      "school": "A.H. Parker High School",
+      "note": "Plays in 5A Area 9 with Homewood, Mountain Brook and Ramsay. DragonFly lists Area 5."
+    }
+  },
+  "games": {
+    "boys": {},
+    "girls": {
+      "2026-11-24|DQ3PJ2|NH64YJ": {
+        "score": { "DQ3PJ2": 48, "NH64YJ": 52 },
+        "teams": "Homewood at Pelham",
+        "note": "Pelham won 52-48. DragonFly had the scores reversed; MaxPreps matches."
+      }
+    }
+  }
+}

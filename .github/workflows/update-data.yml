@@ -1,6 +1,7 @@
 name: Update ratings
 
-# Re-scrapes scores and rebuilds public/data a few times a day. Each run commits the
+# Re-scrapes scores and rebuilds public/data a few times a day, and right after the admin
+# page saves a correction (a push that changes data/overrides.json). Each run commits the
 # new data, and Vercel redeploys on the push. Times are UTC (Alabama is UTC-6 in winter):
 #   03:17 UTC ~ 9:17 PM CT (early finals), 06:17 UTC ~ 12:17 AM CT, 14:17 UTC ~ 8:17 AM CT
 on:
@@ -8,6 +9,10 @@ on:
     - cron: "17 3 * * *"
     - cron: "17 6 * * *"
     - cron: "17 14 * * *"
+  push:
+    paths:
+      - data/overrides.json
+      - scripts/**
   workflow_dispatch:
 
 permissions:
@@ -48,4 +53,9 @@ jobs:
             exit 0
           fi
           git commit -m "Update ratings data"
-          git push
+          # a correction may have been saved while this run was building
+          for i in 1 2 3; do
+            git pull --rebase --autostash && git push && exit 0
+            sleep 5
+          done
+          exit 1

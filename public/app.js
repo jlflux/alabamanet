@@ -1,4 +1,4 @@
-/* AlabamaNET - NET-style ratings for AHSAA basketball. Plain JS, no build step. */
+/* ANET Rankings (Alabama NET) - NET-style ratings for AHSAA basketball. Plain JS, no build step. */
 (() => {
   "use strict";
 
@@ -58,8 +58,8 @@
     D.ranked = D.teams.filter((t) => t.rk);
     D.games = D.games.map((g, k) => ({
       k, date: g[0], time: g[1], a: D.teams[g[2]], b: D.teams[g[3]], loc: g[4], sa: g[5], sb: g[6], win: g[7],
-      src: g[8], kind: g[9], title: g[10], venue: g[11], ff: !!g[12],
-    }));
+      src: g[8], kind: g[9], title: g[10], venue: g[11], ff: !!g[12], orig: g[13] || null,
+    })).filter((g) => g.src !== "r"); // "r" = removed by a correction
     D.today = todayCT();
     return D;
   }
@@ -91,6 +91,24 @@
   }
   const isFinal = (g) => !!g.win;
   const isCancelled = (g) => g.src === "x";
+  const SRC_NAMES = { d: "DragonFly", m: "MaxPreps", s: "SI.com", x: "DragonFly (cancelled)", "": "DragonFly" };
+  // small tag saying where a final score came from, or that it was corrected by hand
+  function srcTag(g) {
+    if (g.src === "m") return ' <span class="tag" title="Score from MaxPreps">MP</span>';
+    if (g.src === "s") return ' <span class="tag" title="Score from SI.com">SI</span>';
+    if (g.src !== "o" || !g.orig) return "";
+    const [sa, sb, win, src, loc] = g.orig;
+    let was;
+    if (src === "add") was = "Game added by hand: no source listed it.";
+    else {
+      const from = SRC_NAMES[src] || src;
+      was = sa !== null && sa !== "" ? `${from} had ${g.a.name} ${sa}, ${g.b.name} ${sb}.`
+        : win ? `${from} had ${(win === 1 ? g.a : g.b).name} winning, no score.` : `${from} had no result.`;
+      if (loc !== g.loc && sa === g.sa && sb === g.sb && win === g.win) was = "Game site corrected by hand.";
+    }
+    return ` <span class="tag" title="Corrected by hand. ${esc(was)}">fixed</span>`;
+  }
+  const scoreText = (g, ps, os) => (ps !== null ? `${ps}-${os}` : g.ff ? "forfeit" : "(no score)");
 
   // ---------- chrome ----------
   function header(D) {
@@ -98,9 +116,9 @@
     // same page and parameters, other gender (team slugs are shared by a school's boys and girls teams)
     const gHref = (g) => { const q = new URLSearchParams(location.search); q.set("g", g); return `?${q}`; };
     $("#top").innerHTML = `
-      <div class="brandline">NET-STYLE RATINGS FOR ALABAMA HIGH SCHOOL BASKETBALL</div>
+      <div class="brandline">ANET RANKINGS (ALABAMA NET) &middot; AHSAA BASKETBALL</div>
       <div class="nav">
-        <a class="brand" href="${url("index")}">alabama<b>NET</b></a>
+        <a class="brand" href="${url("index")}">A<b>NET</b></a>
         ${nav.map(([p, label, key]) => `<a class="item${PAGE === key ? " on" : ""}" href="${url(p)}">${label}</a>`).join("")}
         <span class="spacer"></span>
         <span class="gtoggle"><a href="${gHref("boys")}" class="${GENDER === "boys" ? "on" : ""}">Boys</a><a href="${gHref("girls")}" class="${GENDER === "girls" ? "on" : ""}">Girls</a></span>
@@ -151,8 +169,8 @@
     const cls = params.get("c") || "";
     let sortKey = params.get("s") || "rk";
     let sortDesc = params.get("o") !== "asc";
-    const title = `${D.season.replace(/^(\d{4})-(\d{2})$/, "$1-$2")} AHSAA ${D.label} Basketball NET Rankings`;
-    document.title = `${title} | alabamaNET`;
+    const title = `${D.season.replace(/^(\d{4})-(\d{2})$/, "$1-$2")} AHSAA ${D.label} Basketball ANET Rankings`;
+    document.title = title;
     const list = D.teams.filter((t) => t.cls && (!cls || t.cls === cls));
     const clsRank = new Map(list.filter((t) => t.rk).sort((x, y) => x.rk.net - y.rk.net).map((t, i) => [t, i + 1]));
 
@@ -246,7 +264,7 @@
       footer(D);
       return;
     }
-    document.title = `${t.name} ${D.label} Basketball | alabamaNET`;
+    document.title = `${t.name} ${D.label} Basketball | ANET Rankings`;
     const games = D.games.filter((g) => g.a === t || g.b === t).map((g) => view(g, t));
     const peers = t.cls ? D.ranked.filter((x) => x.cls === t.cls) : [];
     const clsRankOf = (key, desc) => {
@@ -287,8 +305,7 @@
       const g = r.g;
       if (isCancelled(g)) return "Cancelled";
       if (isFinal(g)) {
-        const score = r.ps !== null ? `${r.ps}-${r.os}` : "forfeit";
-        return `<span class="${r.won ? "w" : "l"}">${r.won ? "W" : "L"}</span> ${score}${g.src === "m" ? ' <span class="tag" title="Score from MaxPreps">MP</span>' : g.src === "s" ? ' <span class="tag" title="Score from SI.com">SI</span>' : ""}`;
+        return `<span class="${r.won ? "w" : "l"}">${r.won ? "W" : "L"}</span> ${scoreText(g, r.ps, r.os)}${srcTag(g)}`;
       }
       if (g.date < D.today) return '<span class="muted">no score reported</span>';
       return "";
@@ -400,7 +417,7 @@
     const met = D.games.filter((g) => ((g.a === a && g.b === b) || (g.a === b && g.b === a)) && !isCancelled(g));
     const metRows = met.map((g) => {
       const v = view(g, a);
-      const res = isFinal(g) ? `${v.won ? `${esc(a.name)} won` : `${esc(b.name)} won`}${v.ps !== null ? ` ${Math.max(v.ps, v.os)}-${Math.min(v.ps, v.os)}` : " (forfeit)"}` : g.date >= D.today ? "scheduled" : "no score reported";
+      const res = isFinal(g) ? `${v.won ? `${esc(a.name)} won` : `${esc(b.name)} won`}${v.ps !== null ? ` ${Math.max(v.ps, v.os)}-${Math.min(v.ps, v.os)}` : g.ff ? " (forfeit)" : " (no score)"}${srcTag(g)}` : g.date >= D.today ? "scheduled" : "no score reported";
       return `<li>${dateLabel(g.date)}: ${v.loc > 0 ? `${esc(a.name)} home` : v.loc < 0 ? `${esc(b.name)} home` : "neutral site"}, ${res}</li>`;
     }).join("");
     return `
@@ -441,7 +458,7 @@
       let upset = false;
       if (isFinal(g)) {
         const winner = v.won ? A : B;
-        result = `${esc(winner.name)} ${v.ps !== null ? `${Math.max(v.ps, v.os)}-${Math.min(v.ps, v.os)}` : "(forfeit)"}`;
+        result = `${esc(winner.name)} ${v.ps !== null ? `${Math.max(v.ps, v.os)}-${Math.min(v.ps, v.os)}` : g.ff ? "(forfeit)" : "(no score)"}${srcTag(g)}`;
         upset = winner !== fav;
         done++; if (!upset) right++;
       } else if (day < D.today) result = '<span class="muted">no score reported</span>';
@@ -455,7 +472,7 @@
         <td class="small muted">${esc(note)}${g.venue ? `${note ? " · " : ""}${esc(g.venue)}` : ""}</td>
       </tr>`;
     }).join("");
-    document.title = `${D.label} games ${day} | alabamaNET`;
+    document.title = `${D.label} games ${day} | ANET Rankings`;
     $("#app").innerHTML = `
       <h1>${D.label} Games: ${dateLabel(day, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</h1>
       <div class="sub">${prev ? `<a href="${url("games", { d: prev, c: cls })}">&laquo; ${dateLabel(prev)}</a>` : ""}
@@ -477,7 +494,7 @@
   async function matchup() {
     const D = await loadData();
     header(D);
-    document.title = `Matchup predictor | alabamaNET`;
+    document.title = `Matchup predictor | ANET Rankings`;
     const teams = D.teams.filter((x) => x.cls || x.gp).sort((x, y) => x.name.localeCompare(y.name));
     const opt = (sel) => teams.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? " selected" : ""}>${esc(x.name)}${x.cls ? ` (${x.cls})` : x.st ? ` (${x.st})` : ""}</option>`).join("");
     const a0 = D.byId.get(params.get("a")) || D.ranked[0];
