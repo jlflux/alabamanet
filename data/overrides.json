@@ -6,13 +6,246 @@
       "area": "9",
       "school": "A.H. Parker High School",
       "note": "Plays in 5A Area 9 with Homewood, Mountain Brook and Ramsay. DragonFly lists Area 5."
+    },
+    "XY96ZB": {
+      "cls": "6A",
+      "area": "3",
+      "school": "Carver Senior High School - Montgomery"
+    },
+    "5DDXAE": {
+      "cls": "6A",
+      "area": "5",
+      "school": "Prattville High School"
+    },
+    "TGTNMC": {
+      "cls": "6A",
+      "area": "6",
+      "school": "Oak Mountain High School"
+    },
+    "STK2MR": {
+      "cls": "6A",
+      "area": "7",
+      "school": "Buckhorn High School"
+    },
+    "MA9S7G": {
+      "cls": "6A",
+      "area": "7",
+      "school": "Gadsden City High School"
+    },
+    "ELSY6V": {
+      "cls": "6A",
+      "area": "8",
+      "school": "Hazel Green High School"
+    },
+    "RGKHUP": {
+      "cls": "5A",
+      "area": "2",
+      "school": "Elberta High School"
+    },
+    "J942V5": {
+      "cls": "5A",
+      "area": "1",
+      "school": "Murphy High School"
+    },
+    "TGO8P9": {
+      "cls": "5A",
+      "area": "2",
+      "school": "Gulf Shores High School"
+    },
+    "5CFBBE": {
+      "cls": "5A",
+      "area": "3",
+      "school": "Park Crossing High School"
+    },
+    "HBDQWR": {
+      "cls": "5A",
+      "area": "3",
+      "school": "Pike Road High School"
+    },
+    "FAQRG4": {
+      "cls": "5A",
+      "area": "4",
+      "school": "Benjamin Russell High School"
+    },
+    "8CDY4M": {
+      "cls": "5A",
+      "area": "4",
+      "school": "Stanhope Elmore High School"
+    },
+    "NG6A4W": {
+      "cls": "5A",
+      "area": "4",
+      "school": "Wetumpka High School"
+    },
+    "9HVX95": {
+      "cls": "5A",
+      "area": "5",
+      "school": "Central High School, Tuscaloosa"
+    },
+    "FUX6KR": {
+      "cls": "5A",
+      "area": "5",
+      "school": "Hillcrest High School, Tuscaloosa"
+    },
+    "Q4SDT3": {
+      "cls": "5A",
+      "area": "5",
+      "school": "Northridge High School"
+    },
+    "4KUEC4": {
+      "cls": "5A",
+      "area": "5",
+      "school": "Paul W. Bryant High School"
+    },
+    "YBVVGE": {
+      "cls": "5A",
+      "area": "7",
+      "school": "Helena High School"
+    },
+    "J2GDLB": {
+      "cls": "5A",
+      "area": "12",
+      "school": "Albertville High School"
+    },
+    "7TBVJQ": {
+      "cls": "5A",
+      "area": "7",
+      "school": "Bessemer City High School"
+    },
+    "7J4W5V": {
+      "cls": "5A",
+      "area": "7",
+      "school": "McAdory High School"
+    },
+    "XXAFCA": {
+      "cls": "5A",
+      "area": "15",
+      "school": "Jasper High School"
+    },
+    "BQJUYQ": {
+      "cls": "5A",
+      "area": "13",
+      "school": "Austin High School"
+    },
+    "98NGSJ": {
+      "cls": "5A",
+      "area": "13",
+      "school": "Florence High School"
+    },
+    "5Q4WNC": {
+      "cls": "5A",
+      "area": "8",
+      "school": "Minor High School"
+    },
+    "VDAQMX": {
+      "cls": "5A",
+      "area": "8",
+      "school": "P.D. Jackson-Olin High School"
+    },
+    "T7BRHF": {
+      "cls": "5A",
+      "area": "8",
+      "school": "Gardendale High School"
+    },
+    "SWA5TB": {
+      "cls": "5A",
+      "area": "10",
+      "school": "Clay-Chalkville High School"
+    },
+    "FAF46B": {
+      "cls": "5A",
+      "area": "10",
+      "school": "Mortimer Jordan High School"
+    },
+    "286UE2": {
+      "cls": "5A",
+      "area": "10",
+      "school": "Pinson Valley High School"
+    },
+    "FMWUYX": {
+      "cls": "5A",
+      "area": "10",
+      "school": "Huffman High School-Magnet"
+    },
+    "V83L2S": {
+      "cls": "5A",
+      "area": "11",
+      "school": "Oxford High School"
+    },
+    "8TYQFD": {
+      "cls": "5A",
+      "area": "11",
+      "school": "Pell City High School"
+    },
+    "A279HX": {
+      "cls": "5A",
+      "area": "12",
+      "school": "Boaz High School"
+    },
+    "GTYVU2": {
+      "cls": "5A",
+      "area": "12",
+      "school": "Douglas High School"
+    },
+    "C6423D": {
+      "cls": "5A",
+      "area": "12",
+      "school": "Southside High School"
+    },
+    "MN2FXY": {
+      "cls": "5A",
+      "area": "13",
+      "school": "Muscle Shoals High School"
+    },
+    "SD3Y7H": {
+      "cls": "5A",
+      "area": "13",
+      "school": "Russellville High School"
+    },
+    "B6VHJK": {
+      "cls": "5A",
+      "area": "14",
+      "school": "Columbia High School"
+    },
+    "UTPVKU": {
+      "cls": "5A",
+      "area": "14",
+      "school": "East Limestone High School"
+    },
+    "8V3GX2": {
+      "cls": "5A",
+      "area": "15",
+      "school": "Arab High School"
+    },
+    "LFLWZV": {
+      "cls": "5A",
+      "area": "14",
+      "school": "Athens High School"
+    },
+    "423H5V": {
+      "cls": "5A",
+      "area": "15",
+      "school": "Cullman High School"
+    },
+    "U33X87": {
+      "cls": "5A",
+      "area": "15",
+      "school": "Hartselle High School"
+    },
+    "UE5RMZ": {
+      "cls": "5A",
+      "area": "16",
+      "school": "Fort Payne High School"
     }
   },
   "games": {
     "boys": {},
     "girls": {
       "2026-11-24|DQ3PJ2|NH64YJ": {
-        "score": { "DQ3PJ2": 48, "NH64YJ": 52 },
+        "score": {
+          "DQ3PJ2": 48,
+          "NH64YJ": 52
+        },
         "teams": "Homewood at Pelham",
         "note": "Pelham won 52-48. DragonFly had the scores reversed; MaxPreps matches."
       }
