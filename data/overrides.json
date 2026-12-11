@@ -1584,7 +1584,16 @@
     }
   },
   "games": {
-    "boys": {},
+    "boys": {
+      "2026-12-01|6UZTNH|UPKKZ6": {
+        "score": {
+          "6UZTNH": 51,
+          "UPKKZ6": 41
+        },
+        "teams": "Thompson vs Hale County",
+        "note": "from MaxPreps"
+      }
+    },
     "girls": {
       "2026-11-24|DQ3PJ2|NH64YJ": {
         "score": {
