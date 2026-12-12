@@ -6,7 +6,18 @@
   "headers": [
     {
       "source": "/data/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, stale-while-revalidate=3600" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=3600"
+        }
+      ]
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/refresh",
+      "schedule": "7 4 * * *"
     }
   ]
 }

@@ -184,7 +184,35 @@
       <button id="save" ${n ? "" : "disabled"}>Save &amp; rebuild ratings</button>
       <button id="discard" ${n ? "" : "disabled"}>Discard</button>
       <span id="savemsg" class="small">${S.saveMsg}</span>
+      <button id="pull" class="pull" title="Download new scores from DragonFly, MaxPreps and SI.com and rebuild the ratings">Pull scores now</button>
     </div>`;
+  }
+  function bindBar() {
+    $("#save").onclick = save;
+    $("#discard").onclick = () => { if (confirm("Discard all unsaved changes?")) { S.draft = clone(S.saved); render(); } };
+    $("#pull").onclick = pull;
+  }
+  async function pull() {
+    $("#pull").disabled = true;
+    S.saveMsg = "Starting a score pull&hellip;";
+    $("#savemsg").innerHTML = S.saveMsg;
+    try {
+      const r = await api("refresh");
+      if (r.started) {
+        S.saveMsg = "Score pull started&hellip;";
+        pollStatus(Date.now(), "Pulling scores");
+      } else {
+        S.saveMsg = `An update is already running${r.url ? ` (<a href="${esc(r.url)}" target="_blank" rel="noopener">watch</a>)` : ""}.`;
+        pollStatus(0, "Pulling scores");
+      }
+    } catch (err) {
+      if (err.status === 401) return loginView("Please log in again.");
+      S.saveMsg = `<span class="l">${esc(err.message)}</span>`;
+    }
+    const el = $("#savemsg");
+    if (el) el.innerHTML = S.saveMsg;
+    const b = $("#pull");
+    if (b) b.disabled = false;
   }
   async function save() {
     $("#save").disabled = true;
@@ -195,14 +223,15 @@
       S.sha = r.sha;
       S.saved = clone(S.draft);
       S.saveMsg = `Saved${r.commit ? ` (<a href="${esc(r.commit)}" target="_blank" rel="noopener">commit</a>)` : ""}. Rebuilding ratings&hellip;`;
-      pollStatus(Date.now());
+      pollStatus(Date.now(), "Saved. Rebuilding ratings");
     } catch (err) {
       S.saveMsg = `<span class="l">${esc(err.message)}</span>`;
       if (err.status === 401) return loginView("Please log in again.");
     }
     render();
   }
-  function pollStatus(savedAt) {
+  // follow the GitHub workflow run that started at or after `since` (ms; 0 = the latest run)
+  function pollStatus(since, doing) {
     clearInterval(S.polling);
     let tries = 0;
     const tick = async () => {
@@ -210,17 +239,17 @@
       try {
         const st = await api("status");
         if (!st.available) {
-          S.saveMsg = "Saved. The ratings rebuild runs on GitHub; the site updates in a few minutes.";
+          S.saveMsg = `${doing} on GitHub. The site updates in a few minutes.`;
           clearInterval(S.polling);
-        } else if (st.status === "none" || (st.created && Date.parse(st.created) < savedAt - 5000)) {
-          S.saveMsg = "Saved. Waiting for the rebuild to start&hellip;";
+        } else if (st.status === "none" || (st.created && Date.parse(st.created) < since - 5000)) {
+          S.saveMsg = `${doing}: waiting for GitHub to start&hellip;`;
         } else if (st.status === "completed") {
           S.saveMsg = st.conclusion === "success"
             ? `Rebuilt &check; ${st.local ? "Reload the site to see it." : "Live once Vercel finishes deploying (about a minute)."}`
             : `<span class="l">Rebuild ${esc(st.conclusion)}.</span>${st.url ? ` <a href="${esc(st.url)}" target="_blank" rel="noopener">details</a>` : ""}`;
           clearInterval(S.polling);
         } else {
-          S.saveMsg = `Saved. Rebuilding ratings (${esc(st.status)})&hellip;${st.url ? ` <a href="${esc(st.url)}" target="_blank" rel="noopener">watch</a>` : ""}`;
+          S.saveMsg = `${doing} (${esc(st.status.replace("_", " "))})&hellip;${st.url ? ` <a href="${esc(st.url)}" target="_blank" rel="noopener">watch</a>` : ""}`;
         }
         const el = $("#savemsg");
         if (el) el.innerHTML = S.saveMsg;
@@ -237,12 +266,11 @@
       ${saveBar()}
       <div class="tabs">${tabs.map(([k, l]) => `<a href="#" data-tab="${k}" class="${S.tab === k ? "on" : ""}">${l}</a>`).join("")}</div>
       <div id="tab"></div>`;
-    $("#save").onclick = save;
-    $("#discard").onclick = () => { if (confirm("Discard all unsaved changes?")) { S.draft = clone(S.saved); render(); } };
+    bindBar();
     for (const a of $$(".tabs a")) a.onclick = (e) => { e.preventDefault(); S.tab = a.dataset.tab; S.sel = null; render(); };
     ({ areas: areasTab, games: gamesTab, review: reviewTab, edits: editsTab })[S.tab]();
   }
-  const refreshBar = () => { const n = $(".savebar"); if (n) { n.outerHTML = saveBar(); $("#save").onclick = save; $("#discard").onclick = () => { if (confirm("Discard all unsaved changes?")) { S.draft = clone(S.saved); render(); } }; } };
+  const refreshBar = () => { const n = $(".savebar"); if (n) { n.outerHTML = saveBar(); bindBar(); } };
   const genderBar = () => `<span class="gtoggle"><a href="#" data-g="boys" class="${S.gender === "boys" ? "on" : ""}">Boys</a><a href="#" data-g="girls" class="${S.gender === "girls" ? "on" : ""}">Girls</a></span>`;
   function bindGender(rerender) {
     for (const a of $$("[data-g]")) a.onclick = (e) => { e.preventDefault(); S.gender = a.dataset.g; S.team = S.team && S.data[S.gender].byCode.get(S.team.code); rerender(); };

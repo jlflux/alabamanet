@@ -77,28 +77,49 @@ Set up once, in Vercel (Project → Settings → Environment Variables), then re
 | Variable | Value |
 | --- | --- |
 | `ADMIN_PASSWORD` | the password for `/admin` |
-| `GITHUB_TOKEN` | a fine-grained personal access token (github.com → Settings → Developer settings) limited to this repository, with **Contents: Read and write** and **Actions: Read** |
+| `GITHUB_TOKEN` | a fine-grained personal access token (github.com → Settings → Developer settings) limited to this repository, with **Contents: Read and write** and **Actions: Read and write** |
+| `CRON_SECRET` | any long random string; lets schedulers call `/api/refresh` (see below) |
 | `GITHUB_REPO` | optional, defaults to `jlflux/alabamanet` |
 | `GITHUB_BRANCH` | optional, defaults to the repository's default branch |
 
 The token has to be a personal token, not the workflow's own `GITHUB_TOKEN`: pushes made with
 the workflow token don't start other workflows, so the ratings wouldn't rebuild.
 
+The admin page also has a **Pull scores now** button, which starts the "Update ratings"
+workflow right away (that is what Actions: Read and write is for).
+
 Locally, `npm run dev` serves the admin page too (password `admin`, or set `ADMIN_PASSWORD`).
 It writes `data/overrides.json` directly and rebuilds from the cache after each save.
+"Pull scores now" downloads fresh scores.
 
 ## Keeping it updated
 
-`.github/workflows/update-data.yml` rebuilds the data three times a day (about 9 PM,
-midnight and 8 AM Central), and after every admin save, and commits it. Vercel then redeploys on its own. Scheduled
-workflows only run on the repository's default branch. To refresh right away, run the
-"Update ratings" workflow from the Actions tab.
+`.github/workflows/update-data.yml` pulls scores, rebuilds the ratings and commits the data.
+Vercel then redeploys on its own (about a minute). It runs:
+
+- after every admin save, and whenever someone presses **Pull scores now**;
+- when `/api/refresh` is called with the `CRON_SECRET` (see below);
+- on GitHub's own schedule, about 9 PM, midnight and 8 AM Central. GitHub often starts these
+  hours late or skips them, so treat them as a backup only.
+
+To pull on time, use `/api/refresh`:
+
+- **Vercel Cron** (`vercel.json`) calls it once a day, around 10 PM Central. Vercel sends the
+  `CRON_SECRET` automatically. The free plan allows one run a day, at a time within the hour.
+- **More times, free:** make an account at cron-job.org and create a job for
+  `https://<your-site>/api/refresh` with the header `Authorization: Bearer <CRON_SECRET>`
+  (or add `?key=<CRON_SECRET>` to the URL instead), time zone America/Chicago, at for example
+  9:30 PM, 10:30 PM, 12:15 AM and 8:15 AM. Anyone with the secret can only start a score
+  pull, nothing else; if a pull is already running, the call does nothing.
+
+You can also run the "Update ratings" workflow from the repo's Actions tab.
 
 ## Layout
 
 ```
 public/            the site (index, team, games, matchup, about, admin) + data/*.json
 api/overrides.js   Vercel function behind the admin page (saves corrections to GitHub)
+api/refresh.js     Vercel function for schedulers: starts a score pull
 scripts/build.mjs  scrape -> clean -> apply corrections -> rate -> write JSON
 scripts/lib/       dragonfly.mjs (download), external.mjs (MaxPreps / SI), names.mjs,
                    ratings.mjs, overrides.mjs (correction format and checks)

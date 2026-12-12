@@ -113,6 +113,7 @@ tr.nosc td { color: #777; }
   background: var(--panel); border: 1px solid var(--grid); border-top: 0; padding: 6px 10px; margin-bottom: 8px;
 }
 .savebar #save:not([disabled]) { background: var(--line); color: #fff; border: 1px solid var(--line); font-weight: bold; }
+.savebar .pull { margin-left: auto; }
 #admin button, #admin input, #admin select { font: inherit; font-size: 13px; }
 #admin button { cursor: pointer; padding: 2px 8px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 2px solid var(--line); margin: 6px 0 8px; }
