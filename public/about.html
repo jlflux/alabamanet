@@ -61,6 +61,18 @@ The NCAA's cut lines are written for 362 Division I teams. Here they are scaled 
 Non-AHSAA opponents use the rank their rating would have.</p>
 <div id="live"></div>
 
+<h2 id="rpi">RPI</h2>
+<p>The RPI page is a <b>straight RPI</b> (Ratings Percentage Index), the formula the NCAA used before the NET:</p>
+<p class="center"><code>RPI = 25% WP + 50% OWP + 25% OOWP</code></p>
+<ul>
+  <li><b>WP</b>: the team's winning percentage.</li>
+  <li><b>OWP</b>: the average winning percentage of its opponents, leaving out their games against this team. A team played twice counts twice.</li>
+  <li><b>OOWP</b>: the average OWP of its opponents.</li>
+</ul>
+<p>"Straight" means every win counts the same, home or away (the NCAA's later version gave road wins more weight), and the score never matters.
+Forfeits count as wins and losses. Out-of-state and non-AHSAA opponents count, but their records only include their games against teams in this data.
+The RPI only looks at who won and who you played, so it is easy to follow but rewards a tough schedule more than playing well. Margin of victory is why the NET and the RPI disagree on some teams.</p>
+
 <h2>Predictions</h2>
 <p>For any game: predicted points = <code>AdjO of the team + AdjD of the opponent &minus; league average &plusmn; half the home edge</code>.
 Win probability comes from a normal distribution of the predicted margin, with the spread set by how far real results have landed from the predictions.

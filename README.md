@@ -23,6 +23,10 @@ About page):
 - **NET** = 50/50 blend of the two (z-scores). Quadrants use the NCAA cut lines scaled to the
   number of ranked AHSAA teams.
 
+There is also a separate **straight RPI** page (`/rpi`): 25% winning percentage, 50%
+opponents' winning percentage (leaving out games against the team), 25% opponents'
+opponents' winning percentage. Every win counts the same and margins don't matter.
+
 ## Data sources
 
 1. **DragonFly MAX**: the AHSAA's scheduling system. The public site
@@ -117,12 +121,12 @@ You can also run the "Update ratings" workflow from the repo's Actions tab.
 ## Layout
 
 ```
-public/            the site (index, team, games, matchup, about, admin) + data/*.json
+public/            the site (index = NET, rpi, team, games, matchup, about, admin) + data/*.json
 api/overrides.js   Vercel function behind the admin page (saves corrections to GitHub)
 api/refresh.js     Vercel function for schedulers: starts a score pull
 scripts/build.mjs  scrape -> clean -> apply corrections -> rate -> write JSON
 scripts/lib/       dragonfly.mjs (download), external.mjs (MaxPreps / SI), names.mjs,
-                   ratings.mjs, overrides.mjs (correction format and checks)
+                   ratings.mjs, rpi.mjs, overrides.mjs (correction format and checks)
 scripts/serve.mjs  local preview server, including the admin API
 data/overrides.json  hand corrections (classes, areas, names, scores)
 data/external/     cached MaxPreps / SI.com finals

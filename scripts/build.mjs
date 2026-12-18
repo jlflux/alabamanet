@@ -11,6 +11,7 @@ import path from "node:path";
 import { fetchSeason, loadSeason, currentAcademicYear } from "./lib/dragonfly.mjs";
 import { updateExternal } from "./lib/external.mjs";
 import { displayName, aliasKeys, normKey, slugify } from "./lib/names.mjs";
+import { rpi } from "./lib/rpi.mjs";
 import { rate, holdout } from "./lib/ratings.mjs";
 import { validateOverrides, emptyOverrides, gameKey, parseGameKey } from "./lib/overrides.mjs";
 
@@ -221,6 +222,11 @@ function buildSport(sport, files, externalGames, now, overrides) {
     net: rankBy("net"), adjEM: rankBy("adjEM"), adjO: rankBy("adjO"), adjD: rankBy("adjD", false),
     tvi: rankBy("tvi"), sos: rankBy("sos"), luck: rankBy("luck"),
   };
+  // straight RPI, from results only (forfeits included); ranked among AHSAA members with a result
+  const rpis = rpi(results);
+  rk.rpi = new Map(members.filter((t) => rpis.has(t.org))
+    .sort((x, y) => rpis.get(y.org).rpi - rpis.get(x.org).rpi || rpis.get(y.org).wp - rpis.get(x.org).wp)
+    .map((t, i) => [t.org, i + 1]));
   const N = members.length;
   const scale = N / NCAA_TEAMS;
   const quads = Object.fromEntries(Object.entries(NCAA_QUADS).map(([k, v]) => [k, v.map((x) => Math.round(x * scale))]));
@@ -283,8 +289,9 @@ function buildSport(sport, files, externalGames, now, overrides) {
   const index = new Map(order.map((t, i) => [t.org, i]));
   const r1 = (x) => (x === null || x === undefined || Number.isNaN(x) ? null : Math.round(x * 10) / 10);
   const r3 = (x) => (x === null || x === undefined || Number.isNaN(x) ? null : Math.round(x * 1000) / 1000);
+  const r4 = (x) => (x === null || x === undefined || Number.isNaN(x) ? null : Math.round(x * 10000) / 10000);
   const outTeams = order.map((t) => {
-    const r = ratings.get(t.org), c = rec.get(t.org);
+    const r = ratings.get(t.org), c = rec.get(t.org), p = rpis.get(t.org);
     return {
       id: t.id, code: t.code, name: t.name, full: t.full, city: t.city, st: t.state,
       df: t.df ?? undefined,
@@ -295,9 +302,11 @@ function buildSport(sport, files, externalGames, now, overrides) {
       q: c.q,
       net: r1(r.net), em: r1(r.adjEM), o: r1(r.adjO), d: r1(r.adjD),
       tvi: r3(r.tvi), sos: r1(r.sos), ncsos: c.ncN ? r1(c.ncSos / c.ncN) : null, luck: r3(r.luck),
+      rpi: p ? r4(p.rpi) : null, wp: p ? r4(p.wp) : null, owp: p ? r4(p.owp) : null, oowp: p ? r4(p.oowp) : null,
       rk: t.member && rk.net.has(t.org) ? {
         net: rk.net.get(t.org), em: rk.adjEM.get(t.org), o: rk.adjO.get(t.org), d: rk.adjD.get(t.org),
         tvi: rk.tvi.get(t.org), sos: rk.sos.get(t.org), ncsos: ncRank.get(t.org) ?? null, luck: rk.luck.get(t.org),
+        rpi: rk.rpi.get(t.org) ?? null,
       } : null,
       vr: netRank(t.org),
       bs: r.beatShare.map((x) => Math.round(x * 1000) / 1000),

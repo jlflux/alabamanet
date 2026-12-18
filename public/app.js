@@ -33,6 +33,7 @@
   }
   const sgn = (x, d = 1) => (x === null || x === undefined ? "" : (x > 0 ? "+" : x < 0 ? "" : "") + x.toFixed(d));
   const dec3 = (x) => (x === null || x === undefined ? "" : (x > 0 ? "+" : x < 0 ? "-" : "") + Math.abs(x).toFixed(3).replace(/^0/, ""));
+  const dec4 = (x) => (x === null || x === undefined ? "" : x.toFixed(4).replace(/^0/, ""));
   const fx = (x, d = 1) => (x === null || x === undefined ? "" : x.toFixed(d));
   const pct = (p) => (p > 0.995 ? ">99%" : p < 0.005 ? "<1%" : `${Math.round(p * 100)}%`);
   const rec = (a) => `${a[0]}-${a[1]}`;
@@ -112,7 +113,7 @@
 
   // ---------- chrome ----------
   function header(D) {
-    const nav = [["index", "Rankings", "rankings"], ["games", "Games", "games"], ["matchup", "Matchup", "matchup"], ["about", "About", "about"]];
+    const nav = [["index", "NET", "rankings"], ["rpi", "RPI", "rpi"], ["games", "Games", "games"], ["matchup", "Matchup", "matchup"], ["about", "About", "about"]];
     // same page and parameters, other gender (team slugs are shared by a school's boys and girls teams)
     const gHref = (g) => { const q = new URLSearchParams(location.search); q.set("g", g); return `?${q}`; };
     $("#top").innerHTML = `
@@ -254,6 +255,97 @@
     footer(D);
   }
 
+  // ---------- RPI ----------
+  const RPI_COLS = [
+    { key: "rpi", label: "RPI", get: (t) => t.rpi, desc: true, title: "Ratings Percentage Index: 25% WP + 50% OWP + 25% OOWP" },
+    { key: "wp", label: "WP", get: (t) => t.wp, desc: true, title: "Winning percentage (25% of the RPI)" },
+    { key: "owp", label: "OWP", get: (t) => t.owp, desc: true, title: "Opponents' winning percentage, not counting games against this team (50%)" },
+    { key: "oowp", label: "OOWP", get: (t) => t.oowp, desc: true, title: "Opponents' opponents' winning percentage (25%)" },
+  ];
+  async function rpiPage() {
+    const D = await loadData();
+    header(D);
+    const cls = params.get("c") || "";
+    let sortKey = params.get("s") || "rk";
+    let sortDesc = params.get("o") === "desc";
+    const title = `${D.season} AHSAA ${D.label} Basketball RPI`;
+    document.title = `${title} | ANET Rankings`;
+    const list = D.teams.filter((t) => t.cls && (!cls || t.cls === cls));
+    const ranked = (t) => !!t.rk?.rpi;
+    const clsRank = new Map(list.filter(ranked).sort((x, y) => x.rk.rpi - y.rk.rpi).map((t, i) => [t, i + 1]));
+    const sorters = {
+      rk: (t) => (ranked(t) ? t.rk.rpi : null),
+      team: (t) => t.name.toLowerCase(),
+      cls: (t) => ["6A", "5A", "4A", "3A", "2A", "1A", "AA", "A", "Assoc"].indexOf(t.cls) * 100 + (Number(t.area) || 99),
+      wl: (t) => (t.w + t.l ? t.w / (t.w + t.l) + t.w / 1000 : null),
+      net: (t) => t.rk?.net ?? null,
+    };
+    for (const c of RPI_COLS) sorters[c.key] = c.get;
+    const descFirst = new Set(["wl", ...RPI_COLS.map((c) => c.key)]);
+
+    function draw() {
+      const get = sorters[sortKey] || sorters.rk;
+      const rows = [...list].sort((x, y) => {
+        const a = get(x), b = get(y);
+        const na = a === null || a === undefined || !ranked(x), nb = b === null || b === undefined || !ranked(y);
+        if (na !== nb) return na ? 1 : -1;
+        if (a === b || (na && nb)) return (x.rk?.rpi ?? 1e6) - (y.rk?.rpi ?? 1e6) || x.name.localeCompare(y.name);
+        return (a < b ? -1 : 1) * (sortDesc ? -1 : 1);
+      });
+      const th = (key, label, klass = "", tip = "") =>
+        `<th class="sort${sortKey === key ? " on" : ""} ${klass}" data-k="${key}"${tip ? ` title="${esc(tip)}"` : ""}>${label}</th>`;
+      const head = `
+        <thead><tr>
+          ${th("rk", "Rk", "n", "RPI rank among all AHSAA teams")}
+          ${cls ? `<th class="n" title="Rank within ${esc(CLASS_NAMES[cls])}">${esc(cls)}</th>` : ""}
+          ${th("team", "Team")}
+          ${th("cls", "Cls", "c", "Classification")}
+          <th class="c" title="Area">Area</th>
+          ${th("wl", "W-L", "c")}
+          ${RPI_COLS.map((c, i) => th(c.key, c.label, `n${i === 0 ? " sep" : ""}`, c.title)).join("")}
+          ${th("net", "NET", "n sep", "NET rank, for comparison")}
+        </tr></thead>`;
+      const body = rows.map((t, idx) => {
+        const tenth = idx > 0 && idx % 10 === 0 && sortKey === "rk" && !sortDesc ? ' class="tenth"' : "";
+        return `<tr${tenth}>
+          <td class="n">${ranked(t) ? t.rk.rpi : "—"}</td>
+          ${cls ? `<td class="n">${clsRank.get(t) ?? ""}</td>` : ""}
+          <td class="team"><a href="${teamUrl(t)}">${esc(t.name)}</a></td>
+          <td class="c">${esc(t.cls)}</td>
+          <td class="c">${esc(t.area)}</td>
+          <td class="c">${t.w}-${t.l}</td>
+          ${RPI_COLS.map((c, i) => `<td class="n${i === 0 ? " sep" : ""}">${i === 0 ? `<b>${dec4(c.get(t))}</b>` : dec4(c.get(t))}</td>`).join("")}
+          <td class="n sep">${t.rk?.net ?? ""}</td>
+        </tr>`;
+      }).join("");
+      $("#table").innerHTML = `<table class="data">${head}<tbody>${body}</tbody></table>`;
+      for (const el of document.querySelectorAll("th.sort")) {
+        el.addEventListener("click", () => {
+          const k = el.dataset.k;
+          if (sortKey === k) sortDesc = !sortDesc;
+          else { sortKey = k; sortDesc = descFirst.has(k); }
+          const q = new URLSearchParams(location.search);
+          q.set("s", sortKey); q.set("o", sortDesc ? "desc" : "asc");
+          if (sortKey === "rk" && !sortDesc) { q.delete("s"); q.delete("o"); }
+          history.replaceState(null, "", `?${q}`);
+          draw();
+        });
+      }
+    }
+    const unranked = list.filter((t) => !ranked(t)).length;
+    $("#app").innerHTML = `
+      <h1>${esc(title)}</h1>
+      <div class="sub">Straight RPI &middot; <a href="${url("about")}#rpi">how it works</a> &middot; <a href="${url("index", { c: cls })}">NET rankings</a></div>
+      ${classBar(D, cls, (c) => url("rpi", { c }))}
+      <div class="through">${throughLine(D)}${cls ? ` &middot; ${esc(CLASS_NAMES[cls])}: ${list.length} teams` : ""}</div>
+      <div class="tablewrap" id="table"></div>
+      <p class="center small muted">RPI = 25% winning percentage (WP) + 50% opponents' winning percentage (OWP) + 25% opponents' opponents' winning percentage (OOWP).
+      Every win counts the same, home or away, and the score doesn't matter. Opponents' records leave out their games against the team being rated.
+      ${unranked ? `${unranked} team${unranked > 1 ? "s" : ""} with no results yet ${unranked > 1 ? "are" : "is"} listed last.` : ""}</p>`;
+    draw();
+    footer(D);
+  }
+
   // ---------- team ----------
   async function team() {
     const D = await loadData();
@@ -293,6 +385,8 @@
       ["SOS", sgn(t.sos), t.rk?.sos, clsRankOf("sos", true), "Average AdjEM of opponents"],
       ["Non-area SOS", sgn(t.ncsos), t.rk?.ncsos, null, "Opponents outside the team's area"],
       ["Luck", dec3(t.luck), t.rk?.luck, null, "Win % above what the ratings expected"],
+      ["RPI", dec4(t.rpi), t.rk?.rpi, clsRankOf("rpi", true),
+        t.rpi === null ? "Straight RPI" : `Straight RPI: win % ${dec4(t.wp)}, opponents ${dec4(t.owp)}, opponents' opponents ${dec4(t.oowp)}`],
     ];
     const played = rows.filter((r) => isFinal(r.g) && !isCancelled(r.g));
     const upcoming = rows.filter((r) => !isFinal(r.g) && !isCancelled(r.g) && r.g.date >= D.today);
@@ -571,7 +665,7 @@
     footer(D);
   }
 
-  const pages = { rankings, team, games: gamesPage, matchup, about };
+  const pages = { rankings, rpi: rpiPage, team, games: gamesPage, matchup, about };
   (pages[PAGE] || rankings)().catch((e) => {
     console.error(e);
     header(null);
